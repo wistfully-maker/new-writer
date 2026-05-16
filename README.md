@@ -4,17 +4,16 @@
 
 ## 系统概述
 
-四个 Agent（Muse、Architect、Writer、Reader）通过两个 Workflow 协作完成从灵感到终稿的全流程创作。
+三个 Agent（Muse、Architect、Writer）通过两个 Workflow 协作完成从灵感到终稿的全流程创作。人类担任最终审阅者。
 
 ### Agent 角色
 - **Muse**：创意灵感生成器
-- **Architect**：小说架构师，继承米二创作方法论
-- **Writer**：小说家，专注场景创作
-- **Reader**：普通读者，专注直觉评判
+- **Architect**：小说架构师，继承米二创作方法论，负责结构性自查
+- **Writer**：小说家，专注场景创作，执行输出前强制自检
 
 ### 工作流
 1. **纲生成 Workflow**：灵感 → 梗概 → 书纲 → 卷纲 → 细纲
-2. **写作评审 Workflow**：章纲 → 写作 → L0检查 → 章节化 → L1评判 → L2卷评 → L3终审
+2. **写作评审 Workflow**：章纲 → 写作 → 自检 → 章节化 → 结构性自查 → 人类审阅
 
 ## 目录结构
 
@@ -29,11 +28,9 @@
 └── cost-log.md           # 成本追踪日志
 ```
 
-## 硬性规定
+## 创作参数
 
-- 全书 7 卷 × 20 章 × 3 场景 = 420 个场景
-- 每章目标 10000 字，全书目标 140 万字
-- 纲体系约 30 万字，占全书 21.7%
+所有创作参数从 `raw/项目配置.md` 读取。任何参数以该文件为准，系统不内置硬性数字规定。
 
 ## 使用方式
 
@@ -45,7 +42,7 @@
 ## 技能体系
 
 ### Architect Skills
-- 常驻基础：master_blueprint、volume_design、thread_design、chapter_directing
+- 常驻基础：master_blueprint、volume_design、thread_design、chapter_directing、chapter_volume_titling
 - 进阶手动：naming_subtext、philosophy_integration
 
 ### Writer Skills
