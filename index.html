@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>故事花园 - 多智能体小说创作系统</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-deep: #0d0d1a;
+  --bg-primary: #13132b;
+  --bg-card: rgba(22, 33, 62, 0.55);
+  --bg-card-hover: rgba(30, 45, 80, 0.7);
+  --border-subtle: rgba(196, 163, 90, 0.12);
+  --border-glow: rgba(196, 163, 90, 0.3);
+  --gold: #c4a35a;
+  --gold-dim: #8a7340;
+  --gold-bright: #e8c96d;
+  --red-dark: #8b2020;
+  --red-muted: #6b1a1a;
+  --green-muted: #2a6b3a;
+  --blue-muted: #1a3a6b;
+  --purple-muted: #4a2a6b;
+  --text-primary: #e0ddd4;
+  --text-secondary: #9a9688;
+  --text-dim: #5a5750;
+  --ink-wash-1: rgba(196, 163, 90, 0.03);
+  --ink-wash-2: rgba(139, 32, 32, 0.04);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html {
+  font-size: 15px;
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Noto Sans SC', sans-serif;
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Ink wash background texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 10% 20%, var(--ink-wash-1) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 80% at 90% 80%, var(--ink-wash-2) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 40% at 50% 50%, rgba(196,163,90,0.015) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Noise grain overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Layout */
+.app {
+  display: flex;
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+}
+
+/* Sidebar */
+.sidebar {
+  width: 220px;
+  min-height: 100vh;
+  background: rgba(10, 10, 24, 0.9);
+  border-right: 1px solid var(--border-subtle);
+  padding: 0;
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-brand {
+  padding: 28px 20px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sidebar-brand h1 {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+}
+
+.sidebar-brand .brand-sub {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  margin-top: 4px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.sidebar-nav {
+  flex: 1;
+  padding: 16px 0;
+}
+
+.nav-section-label {
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  padding: 12px 20px 6px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-left: 2px solid transparent;
+  position: relative;
+}
+
+.nav-item:hover {
+  color: var(--text-primary);
+  background: rgba(196, 163, 90, 0.05);
+  border-left-color: var(--gold-dim);
+}
+
+.nav-item.active {
+  color: var(--gold);
+  background: rgba(196, 163, 90, 0.08);
+  border-left-color: var(--gold);
+}
+
+.nav-icon {
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.nav-item.active .nav-icon { opacity: 1; }
+
+.sidebar-footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+}
+
+.sidebar-footer .port-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  background: rgba(196, 163, 90, 0.1);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  font-family: monospace;
+  font-size: 0.65rem;
+  color: var(--gold-dim);
+}
+
+/* Main content */
+.main {
+  flex: 1;
+  margin-left: 220px;
+  padding: 32px 40px;
+  max-width: 1400px;
+}
+
+/* Page header */
+.page-header {
+  margin-bottom: 36px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  position: relative;
+}
+
+.page-header::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 120px;
+  height: 1px;
+  background: var(--gold);
+}
+
+.page-header h2 {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.04em;
+}
+
+.page-header .page-desc {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  margin-top: 6px;
+}
+
+/* Section */
+.section {
+  display: none;
+  animation: fadeIn 0.3s ease;
+}
+
+.section.active {
+  display: block;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Grid layouts */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.grid-full { display: grid; grid-template-columns: 1fr; gap: 20px; }
+
+/* Card base */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 22px;
+  transition: all 0.25s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-glow), transparent);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.card:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-glow);
+}
+
+.card:hover::before {
+  opacity: 1;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.card-title {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--gold);
+  letter-spacing: 0.05em;
+}
+
+.card-badge {
+  font-size: 0.65rem;
+  padding: 2px 8px;
+  border-radius: 3px;
+  letter-spacing: 0.05em;
+}
+
+.badge-active {
+  background: rgba(42, 107, 58, 0.3);
+  color: #5a9a6a;
+  border: 1px solid rgba(42, 107, 58, 0.4);
+}
+
+.badge-pending {
+  background: rgba(196, 163, 90, 0.15);
+  color: var(--gold-dim);
+  border: 1px solid rgba(196, 163, 90, 0.2);
+}
+
+.badge-warning {
+  background: rgba(139, 32, 32, 0.2);
+  color: #b05050;
+  border: 1px solid rgba(139, 32, 32, 0.3);
+}
+
+/* Project overview stats */
+.stat-row {
+  display: flex;
+  gap: 24px;
+  margin-top: 12px;
+}
+
+.stat-item {
+  flex: 1;
+}
+
+.stat-label {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+  margin-bottom: 4px;
+}
+
+.stat-value {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stat-value.gold { color: var(--gold); }
+
+/* Novel title display */
+.novel-title-block {
+  text-align: center;
+  padding: 32px 24px;
+  background: linear-gradient(180deg, rgba(196,163,90,0.06) 0%, transparent 100%);
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 24px;
+}
+
+.novel-title {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: var(--gold);
+  letter-spacing: 0.12em;
+  line-height: 1.6;
+  text-shadow: 0 0 40px rgba(196,163,90,0.15);
+}
+
+.novel-subtitle {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  margin-top: 8px;
+  letter-spacing: 0.2em;
+}
+
+.novel-meta {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  margin-top: 20px;
+}
+
+.novel-meta-item {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.novel-meta-item strong {
+  color: var(--gold-dim);
+  font-weight: 500;
+}
+
+/* Workflow pipeline */
+.pipeline {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  margin-top: 16px;
+}
+
+.pipeline-step {
+  flex: 1;
+  padding: 18px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  position: relative;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.pipeline-step:first-child { border-radius: 6px 0 0 6px; }
+.pipeline-step:last-child { border-radius: 0 6px 6px 0; }
+
+.pipeline-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-left: 8px solid var(--border-subtle);
+  z-index: 2;
+}
+
+.pipeline-step:hover {
+  background: var(--bg-card-hover);
+}
+
+.pipeline-step.step-active {
+  background: rgba(196, 163, 90, 0.1);
+  border-color: var(--gold-dim);
+}
+
+.pipeline-step.step-active::after {
+  border-left-color: var(--gold-dim);
+}
+
+.pipeline-step.step-done {
+  background: rgba(42, 107, 58, 0.08);
+  border-color: rgba(42, 107, 58, 0.3);
+}
+
+.pipeline-step.step-done::after {
+  border-left-color: rgba(42, 107, 58, 0.3);
+}
+
+.step-name {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.step-desc {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+.step-status-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.dot-active { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+.dot-done { background: #4a8a5a; }
+.dot-pending { background: var(--text-dim); }
+
+/* Trigger button */
+.trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: rgba(196, 163, 90, 0.12);
+  border: 1px solid var(--gold-dim);
+  border-radius: 4px;
+  color: var(--gold);
+  font-family: 'Noto Sans SC', sans-serif;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  letter-spacing: 0.05em;
+}
+
+.trigger-btn:hover {
+  background: rgba(196, 163, 90, 0.2);
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(196,163,90,0.15);
+}
+
+.trigger-btn:active {
+  transform: scale(0.97);
+}
+
+.trigger-btn.btn-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Volume progress */
+.volume-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+}
+
+.volume-row:last-child { border-bottom: none; }
+
+.volume-label {
+  width: 60px;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.volume-bar-track {
+  flex: 1;
+  height: 20px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 3px;
+  overflow: hidden;
+  display: flex;
+}
+
+.volume-bar-segment {
+  height: 100%;
+  transition: width 0.6s ease;
+  position: relative;
+}
+
+.volume-bar-segment.seg-outline {
+  background: rgba(196, 163, 90, 0.4);
+}
+
+.volume-bar-segment.seg-writing {
+  background: rgba(74, 138, 90, 0.5);
+  animation: segPulse 2s ease-in-out infinite;
+}
+
+.volume-bar-segment.seg-review {
+  background: rgba(100, 100, 200, 0.4);
+}
+
+.volume-bar-segment.seg-done {
+  background: rgba(42, 107, 58, 0.6);
+}
+
+.volume-bar-segment.seg-empty {
+  background: transparent;
+}
+
+@keyframes segPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+.volume-pct {
+  width: 44px;
+  text-align: right;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-family: monospace;
+}
+
+/* Progress legend */
+.legend {
+  display: flex;
+  gap: 20px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+/* Character cards */
+.char-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 20px;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.char-card::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  transition: all 0.3s ease;
+}
+
+.char-card.char-protagonist::after { background: var(--gold); }
+.char-card.char-antagonist::after { background: var(--red-dark); }
+.char-card.char-gray::after { background: linear-gradient(90deg, var(--gold), var(--red-dark)); }
+.char-card.char-secondary::after { background: var(--text-dim); }
+
+.char-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-glow);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}
+
+.char-name {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.char-tag {
+  display: inline-block;
+  font-size: 0.65rem;
+  padding: 1px 6px;
+  border-radius: 2px;
+  margin-right: 4px;
+  margin-bottom: 8px;
+}
+
+.tag-protagonist {
+  background: rgba(196, 163, 90, 0.15);
+  color: var(--gold);
+  border: 1px solid rgba(196, 163, 90, 0.25);
+}
+
+.tag-antagonist {
+  background: rgba(139, 32, 32, 0.15);
+  color: #b05050;
+  border: 1px solid rgba(139, 32, 32, 0.25);
+}
+
+.tag-gray {
+  background: rgba(150, 130, 90, 0.15);
+  color: #a09060;
+  border: 1px solid rgba(150, 130, 90, 0.25);
+}
+
+.char-info {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.8;
+}
+
+.char-info dt {
+  color: var(--text-dim);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+}
+
+.char-info dd {
+  margin-bottom: 8px;
+}
+
+.char-status {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+/* Foreshadowing tracker */
+.foreshadow-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  margin-bottom: 8px;
+  transition: all 0.2s ease;
+}
+
+.foreshadow-item:hover {
+  border-color: var(--border-glow);
+}
+
+.fs-status {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.fs-active { background: var(--gold); box-shadow: 0 0 6px rgba(196,163,90,0.4); }
+.fs-recovered { background: #4a8a5a; }
+.fs-progress { background: #5080b0; box-shadow: 0 0 6px rgba(80,128,176,0.4); }
+
+.fs-content {
+  flex: 1;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+}
+
+.fs-volume {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  font-family: monospace;
+}
+
+.fs-dep {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  padding: 2px 6px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 2px;
+}
+
+/* System status grid */
+.sys-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+}
+
+.sys-label {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.sys-value {
+  font-size: 0.78rem;
+  font-family: monospace;
+}
+
+.sys-on { color: #5a9a6a; }
+.sys-off { color: var(--text-dim); }
+.sys-warn { color: #b08050; }
+
+/* Section title within content */
+.section-title {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  letter-spacing: 0.05em;
+}
+
+/* Event group tracker */
+.event-group-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 0.78rem;
+}
+
+.eg-label {
+  width: 100px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.eg-bar {
+  flex: 1;
+  height: 6px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.eg-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.6s ease;
+}
+
+.eg-pct {
+  width: 36px;
+  text-align: right;
+  color: var(--text-dim);
+  font-family: monospace;
+  font-size: 0.7rem;
+}
+
+/* Cost tracker */
+.cost-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  font-size: 0.78rem;
+}
+
+.cost-row:last-child { border-bottom: none; }
+
+.cost-label { color: var(--text-secondary); }
+.cost-value { color: var(--text-primary); font-family: monospace; }
+.cost-total { color: var(--gold); font-weight: 600; }
+
+/* Workflow log */
+.log-entry {
+  padding: 8px 12px;
+  border-left: 2px solid var(--border-subtle);
+  margin-bottom: 8px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.log-entry.log-gold { border-left-color: var(--gold-dim); }
+.log-entry.log-green { border-left-color: #4a8a5a; }
+.log-entry.log-red { border-left-color: var(--red-dark); }
+
+.log-time {
+  color: var(--text-dim);
+  font-family: monospace;
+  font-size: 0.65rem;
+  margin-right: 8px;
+}
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .grid-4 { grid-template-columns: 1fr 1fr; }
+  .grid-3 { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 768px) {
+  .sidebar { width: 60px; }
+  .sidebar .nav-label, .sidebar .brand-sub, .sidebar .sidebar-footer span { display: none; }
+  .sidebar-brand h1 { font-size: 0.8rem; text-align: center; }
+  .nav-item { justify-content: center; padding: 12px; }
+  .main { margin-left: 60px; padding: 20px; }
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  .pipeline { flex-direction: column; }
+  .pipeline-step { border-radius: 4px !important; }
+  .pipeline-step::after { display: none; }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-deep); }
+::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--gold-dim); }
+
+/* Modal overlay */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+
+.modal-overlay.show { display: flex; }
+
+.modal {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-glow);
+  border-radius: 8px;
+  padding: 32px;
+  max-width: 520px;
+  width: 90%;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+.modal-title {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.1rem;
+  color: var(--gold);
+  margin-bottom: 16px;
+}
+
+.modal-body {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.8;
+  margin-bottom: 24px;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.modal-btn {
+  padding: 8px 20px;
+  border-radius: 4px;
+  font-family: 'Noto Sans SC', sans-serif;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.modal-btn:hover {
+  border-color: var(--gold-dim);
+  color: var(--text-primary);
+}
+
+.modal-btn.primary {
+  background: rgba(196,163,90,0.15);
+  border-color: var(--gold-dim);
+  color: var(--gold);
+}
+
+.modal-btn.primary:hover {
+  background: rgba(196,163,90,0.25);
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 32px;
+  right: 32px;
+  padding: 14px 24px;
+  background: var(--bg-primary);
+  border: 1px solid var(--gold-dim);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  color: var(--gold);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  z-index: 2000;
+  transform: translateY(20px);
+  opacity: 0;
+  transition: all 0.3s ease;
+  pointer-events: none;
+}
+
+.toast.show {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+/* Animated underline for section titles */
+.section-title::after {
+  content: '';
+  display: block;
+  width: 40px;
+  height: 1px;
+  background: var(--gold);
+  margin-top: 8px;
+  transition: width 0.3s ease;
+}
+
+.section-title:hover::after {
+  width: 80px;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-brand">
+      <h1>故事花园</h1>
+      <div class="brand-sub">多智能体小说创作系统</div>
+    </div>
+    <div class="sidebar-nav">
+      <div class="nav-section-label">概览</div>
+      <div class="nav-item active" data-section="dashboard">
+        <span class="nav-icon">&#9632;</span>
+        <span class="nav-label">仪表盘</span>
+      </div>
+      <div class="nav-item" data-section="workflow">
+        <span class="nav-icon">&#9654;</span>
+        <span class="nav-label">工作流</span>
+      </div>
+
+      <div class="nav-section-label">创作</div>
+      <div class="nav-item" data-section="progress">
+        <span class="nav-icon">&#9608;</span>
+        <span class="nav-label">进度</span>
+      </div>
+      <div class="nav-item" data-section="characters">
+        <span class="nav-icon">&#9670;</span>
+        <span class="nav-label">人物</span>
+      </div>
+      <div class="nav-item" data-section="foreshadowing">
+        <span class="nav-icon">&#8901;</span>
+        <span class="nav-label">伏笔</span>
+      </div>
+
+      <div class="nav-section-label">系统</div>
+      <div class="nav-item" data-section="system">
+        <span class="nav-icon">&#9881;</span>
+        <span class="nav-label">状态</span>
+      </div>
+    </div>
+    <div class="sidebar-footer">
+      <span>端口 </span><span class="port-tag">:8888</span>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="main">
+    <!-- Dashboard Section -->
+    <div class="section active" id="section-dashboard">
+      <div class="page-header">
+        <h2>仪表盘</h2>
+        <div class="page-desc">故事花园小说创作系统总览</div>
+      </div>
+
+      <!-- Novel Title -->
+      <div class="novel-title-block">
+        <div class="novel-title" id="novelTitle">故事花园</div>
+        <div class="novel-subtitle" id="novelSubtitle">等待灵感生成...</div>
+        <div class="novel-meta" id="novelMeta">
+          <div class="novel-meta-item"><strong>类型</strong> --</div>
+          <div class="novel-meta-item"><strong>目标</strong> --</div>
+          <div class="novel-meta-item"><strong>结构</strong> --</div>
+          <div class="novel-meta-item"><strong>开篇</strong> --</div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="grid-4" style="margin-bottom: 24px;">
+        <div class="card">
+          <div class="stat-item">
+            <div class="stat-label">总字数</div>
+            <div class="stat-value gold" id="totalWords">0</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="stat-item">
+            <div class="stat-label">已完成章节</div>
+            <div class="stat-value" id="chaptersDone">0 / 140</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="stat-item">
+            <div class="stat-label">活跃伏笔</div>
+            <div class="stat-value" id="activeForeshadows">12</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="stat-item">
+            <div class="stat-label">当前阶段</div>
+            <div class="stat-value" style="font-size: 1rem;">大纲</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pipeline -->
+      <div class="section-title">工作流管线</div>
+      <div class="pipeline">
+        <div class="pipeline-step step-done">
+          <div class="step-name"><span class="step-status-dot dot-done"></span>灵感</div>
+          <div class="step-desc">Muse 生成创意并选定</div>
+        </div>
+        <div class="pipeline-step step-done">
+          <div class="step-name"><span class="step-status-dot dot-done"></span>梗概</div>
+          <div class="step-desc">百字火花扩写为五百字梗概</div>
+        </div>
+        <div class="pipeline-step step-active">
+          <div class="step-name"><span class="step-status-dot dot-active"></span>书纲</div>
+          <div class="step-desc">第一组已确认，第二三组待定</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-name"><span class="step-status-dot dot-pending"></span>卷纲</div>
+          <div class="step-desc">7卷 x 4事件组</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-name"><span class="step-status-dot dot-pending"></span>写作</div>
+          <div class="step-desc">420场景，140章</div>
+        </div>
+      </div>
+
+      <!-- Recent Activity -->
+      <div class="section-title" style="margin-top: 28px;">最近动态</div>
+      <div class="card" id="activityLog">
+        <div style="color: var(--text-dim); font-size: 0.78rem;">暂无活动记录</div>
+      </div>
+    </div>
+
+    <!-- Workflow Section -->
+    <div class="section" id="section-workflow">
+      <div class="page-header">
+        <h2>工作流控制</h2>
+        <div class="page-desc">触发和管理三智能体创作管线</div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom: 24px;">
+        <!-- Muse Card -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Muse 灵感</div>
+            <span class="card-badge badge-active">就绪</span>
+          </div>
+          <p style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.7; margin-bottom: 16px;">
+            灵感生成器。使用跨体裁概念嫁接和经典结构反转机制产生创意火花。
+          </p>
+          <div style="display: flex; gap: 8px;">
+            <button class="trigger-btn" onclick="triggerAgent('muse')">生成灵感</button>
+          </div>
+        </div>
+
+        <!-- Architect Card -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Architect 架构</div>
+            <span class="card-badge badge-active">活跃</span>
+          </div>
+          <p style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.7; margin-bottom: 16px;">
+            小说结构设计师。构建书纲、卷纲、细纲和章纲，维护四大核心网络文件。
+          </p>
+          <div style="display: flex; gap: 8px;">
+            <button class="trigger-btn" onclick="triggerAgent('architect')">运行架构师</button>
+          </div>
+        </div>
+
+        <!-- Writer Card -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Writer 写作</div>
+            <span class="card-badge badge-pending">等待中</span>
+          </div>
+          <p style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.7; margin-bottom: 16px;">
+            散文执行器。将章纲转化为叙事文本，执行强制自检确保质量和一致性。
+          </p>
+          <div style="display: flex; gap: 8px;">
+            <button class="trigger-btn btn-disabled">等待大纲完成</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Human Review -->
+      <div class="section-title">人工审阅队列</div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">审阅状态</div>
+          <span class="card-badge badge-warning">待审</span>
+        </div>
+        <div style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.8;">
+          <p>书纲第二组和第三组等待人工确认后方可进入卷纲设计阶段。</p>
+          <p style="margin-top: 8px; color: var(--text-dim);">下一里程碑：完成书级总纲（全部3组）后开始第1卷设计。</p>
+        </div>
+      </div>
+
+      <!-- Current stage detail -->
+      <div class="section-title" style="margin-top: 24px;">当前阶段：书纲生成</div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">第一组 — 核心谜团</div>
+            <span class="card-badge badge-active">已确认</span>
+          </div>
+          <div style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.8;">
+            <p>5层洋葱谜团结构已定义</p>
+            <p>5个脊椎节点横跨7卷布局</p>
+            <p>2条隐藏剧情线已确立</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">第二组 — 世界观与网络</div>
+            <span class="card-badge badge-pending">待定</span>
+          </div>
+          <div style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.8;">
+            <p>世界观框架搭建</p>
+            <p>跨卷剧情线</p>
+            <p>网络文件填充</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress Section -->
+    <div class="section" id="section-progress">
+      <div class="page-header">
+        <h2>创作进度</h2>
+        <div class="page-desc">卷章完成度追踪</div>
+      </div>
+
+      <div class="card" style="margin-bottom: 24px;">
+        <div class="card-header">
+          <div class="card-title">卷进度</div>
+          <span class="card-badge badge-pending">大纲阶段</span>
+        </div>
+        <div id="volumeProgress"></div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background: rgba(196,163,90,0.4);"></div> 大纲</div>
+          <div class="legend-item"><div class="legend-dot" style="background: rgba(74,138,90,0.5);"></div> 写作</div>
+          <div class="legend-item"><div class="legend-dot" style="background: rgba(100,100,200,0.4);"></div> 审阅</div>
+          <div class="legend-item"><div class="legend-dot" style="background: rgba(42,107,58,0.6);"></div> 完成</div>
+        </div>
+      </div>
+
+      <div class="section-title">事件组追踪</div>
+      <div class="card" id="eventGroupTracker">
+        <!-- filled by JS -->
+      </div>
+
+      <div class="section-title" style="margin-top: 24px;">字数目标</div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="stat-item">
+            <div class="stat-label">当前字数</div>
+            <div class="stat-value gold">0</div>
+          </div>
+          <div style="margin-top: 12px; font-size: 0.72rem; color: var(--text-dim);">
+            目标：待配置
+          </div>
+        </div>
+        <div class="card">
+          <div class="stat-item">
+            <div class="stat-label">章均字数</div>
+            <div class="stat-value">0</div>
+          </div>
+          <div style="margin-top: 12px; font-size: 0.72rem; color: var(--text-dim);">
+            最低：每章3000字（硬性红线）
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Characters Section -->
+    <div class="section" id="section-characters">
+      <div class="page-header">
+        <h2>人物档案</h2>
+        <div class="page-desc" id="charDesc">加载中...</div>
+      </div>
+      <div class="grid-2" style="margin-bottom: 24px;" id="charCards">
+        <!-- 动态填充 -->
+      </div>
+      <div class="section-title">关系动态</div>
+      <div class="card" id="charRelations">
+        <div style="font-size: 0.78rem; color: var(--text-dim);">从人物卡核心关系中解析...</div>
+      </div>
+    </div>
+
+    <!-- Foreshadowing Section -->
+    <div class="section" id="section-foreshadowing">
+      <div class="page-header">
+        <h2>伏笔追踪</h2>
+        <div class="page-desc">活跃伏笔线程与回收状态</div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="section-title">伏笔依赖网</div>
+          <div id="foreshadowList">
+            <!-- 动态填充 -->
+          </div>
+        </div>
+        <div>
+          <div class="section-title">网络内容</div>
+          <div class="card" id="networkContent" style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.8; max-height: 500px; overflow-y: auto;">
+            加载中...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- System Section -->
+    <div class="section" id="section-system">
+      <div class="page-header">
+        <h2>系统状态</h2>
+        <div class="page-desc">智能体配置、风格激活与成本追踪</div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 24px;">
+        <div>
+          <div class="section-title">项目配置</div>
+          <div style="display: flex; flex-direction: column; gap: 8px;" id="configList">
+            <!-- 动态填充 -->
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">技能注册表</div>
+          <div class="card" id="skillsList" style="font-size: 0.75rem; color: var(--text-secondary); line-height: 2; max-height: 400px; overflow-y: auto;">
+            <!-- 动态填充 -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle"></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-actions">
+      <button class="modal-btn" onclick="closeModal()">取消</button>
+      <button class="modal-btn primary" id="modalConfirm" onclick="closeModal()">确认</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Navigation
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    item.classList.add('active');
+    const section = document.getElementById('section-' + item.dataset.section);
+    if (section) section.classList.add('active');
+  });
+});
+
+// API fetch helper
+async function api(path) {
+  const res = await fetch(path);
+  return res.json();
+}
+
+// Status map for display
+const STATUS_MAP = {
+  'outline': '大纲中', 'active': '活跃', 'draft': '草稿', 'done': '完成',
+  'directing': '章纲中', 'drafting': '写作中', 'reviewing': '审阅中', 'revision': '修改中',
+  '-': '--', '': '--',
+};
+
+// Role CSS class map
+function roleClass(role) {
+  if (role.includes('主角')) return 'char-protagonist';
+  if (role.includes('灰色')) return 'char-gray';
+  if (role.includes('反派') && role.includes('次要')) return 'char-secondary';
+  if (role.includes('反派')) return 'char-antagonist';
+  return 'char-secondary';
+}
+
+function roleTagClass(role) {
+  if (role.includes('主角')) return 'tag-protagonist';
+  return 'tag-antagonist';
+}
+
+// Render characters from API
+async function loadCharacters() {
+  const chars = await api('/api/characters');
+  const config = await api('/api/config');
+  const bookName = config['书名'] || '故事花园';
+
+  // Update description
+  const descEl = document.getElementById('charDesc');
+  if (descEl) descEl.textContent = `核心阵容 · ${chars.length} 人`;
+
+  // Render cards
+  const container = document.getElementById('charCards');
+  if (!container) return;
+  container.innerHTML = chars.map(c => {
+    const fm = c.frontmatter;
+    const info = c.info;
+    const rc = roleClass(fm.role || '');
+    const rtc = roleTagClass(fm.role || '');
+    const infoHtml = Object.entries(info).filter(([k,v]) => v && k !== '姓名').map(([k,v]) =>
+      `<dt>${k}</dt><dd>${v}</dd>`
+    ).join('');
+    return `
+      <div class="card char-card ${rc}">
+        <div class="char-name">${fm.name || c.filename.replace('.md','')}</div>
+        <span class="char-tag ${rtc}">${fm.role || ''}</span>
+        <dl class="char-info">${infoHtml}</dl>
+        <div class="char-status">更新：${fm.last_updated || '--'}</div>
+      </div>
+    `;
+  }).join('');
+
+  // Render relations from sections
+  const relContainer = document.getElementById('charRelations');
+  if (!relContainer) return;
+  let relHtml = '<div style="font-size: 0.78rem; color: var(--text-secondary); line-height: 2;">';
+  chars.forEach(c => {
+    const name = c.frontmatter.name || c.filename.replace('.md','');
+    const relations = c.sections['核心关系'] || '';
+    if (relations) {
+      relations.split('\n').filter(l => l.trim().startsWith('-')).forEach(l => {
+        const text = l.replace(/^-\s*/, '').trim();
+        relHtml += `<p><strong style="color: var(--gold);">${name}</strong> <span style="color: var(--text-dim);">${text}</span></p>`;
+      });
+    }
+  });
+  relHtml += '</div>';
+  relContainer.innerHTML = relHtml;
+}
+
+// Render volume progress from status
+async function loadVolumeProgress() {
+  const status = await api('/api/status');
+  const volumes = status['卷纲'] || [];
+  const container = document.getElementById('volumeProgress');
+  if (!container) return;
+
+  if (!Array.isArray(volumes) || volumes.length === 0) {
+    container.innerHTML = '<div style="color: var(--text-dim); font-size: 0.78rem;">卷纲数据尚未生成</div>';
+    return;
+  }
+
+  container.innerHTML = volumes.map(v => {
+    const volStatus = v['卷纲状态'] || '-';
+    const threadStatus = v['细纲状态'] || '-';
+    // Map status to bar segments
+    let outline = 0, writing = 0, review = 0, done = 0;
+    if (volStatus === 'done') done += 10;
+    else if (volStatus === 'outline' || volStatus === 'active') outline += 10;
+    if (threadStatus === 'done') done += 10;
+    else if (threadStatus === 'outline' || threadStatus === 'active') outline += 10;
+
+    const oW = (outline / 20 * 100).toFixed(1);
+    const wW = (writing / 20 * 100).toFixed(1);
+    const rW = (review / 20 * 100).toFixed(1);
+    const dW = (done / 20 * 100).toFixed(1);
+    const eW = (100 - parseFloat(oW) - parseFloat(wW) - parseFloat(rW) - parseFloat(dW)).toFixed(1);
+    const pct = Math.round(done + outline + writing + review);
+    const name = v['卷号'] || '--';
+    return `
+      <div class="volume-row">
+        <div class="volume-label">${name}</div>
+        <div class="volume-bar-track">
+          ${parseFloat(dW) > 0 ? `<div class="volume-bar-segment seg-done" style="width:${dW}%"></div>` : ''}
+          ${parseFloat(rW) > 0 ? `<div class="volume-bar-segment seg-review" style="width:${rW}%"></div>` : ''}
+          ${parseFloat(wW) > 0 ? `<div class="volume-bar-segment seg-writing" style="width:${wW}%"></div>` : ''}
+          ${parseFloat(oW) > 0 ? `<div class="volume-bar-segment seg-outline" style="width:${oW}%"></div>` : ''}
+          ${parseFloat(eW) > 0 ? `<div class="volume-bar-segment seg-empty" style="width:${eW}%"></div>` : ''}
+        </div>
+        <div class="volume-pct">${pct}%</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// Render event groups from status
+async function loadEventGroups() {
+  const status = await api('/api/status');
+  const writing = status['写作评审状态'] || [];
+  const container = document.getElementById('eventGroupTracker');
+  if (!container) return;
+
+  if (!Array.isArray(writing) || writing.length === 0) {
+    container.innerHTML = '<div style="color: var(--text-dim); font-size: 0.78rem;">写作评审数据尚未生成</div>';
+    return;
+  }
+
+  let html = '';
+  writing.forEach(v => {
+    const vol = v['卷号'] || '';
+    for (let g = 1; g <= 4; g++) {
+      const st = v[`事件组${g}`] || '-';
+      const pct = st === 'done' ? 100 : st === '-' ? 0 : 50;
+      html += `
+        <div class="event-group-row">
+          <div class="eg-label">${vol}-组${g}</div>
+          <div class="eg-bar">
+            <div class="eg-fill" style="width: ${pct}%; background: ${pct > 0 ? 'var(--gold)' : 'transparent'}; border-radius: 3px;"></div>
+          </div>
+          <div class="eg-pct">${STATUS_MAP[st] || st}</div>
+        </div>
+      `;
+    }
+  });
+  container.innerHTML = html;
+}
+
+// Render foreshadowing from networks
+async function loadForeshadows() {
+  const nets = await api('/api/networks');
+  const container = document.getElementById('foreshadowList');
+  const netContainer = document.getElementById('networkContent');
+  if (!container) return;
+
+  // Find foreshadowing dependency network
+  const fsNet = nets.find(n => n.filename.includes('伏笔'));
+  if (fsNet && fsNet.body && !fsNet.body.includes('待书纲生成后填充')) {
+    // Parse foreshadow entries from the body
+    const lines = fsNet.body.split('\n').filter(l => l.trim());
+    let html = '';
+    lines.forEach(l => {
+      if (l.startsWith('#') || l.startsWith('（') || l.startsWith('(')) return;
+      if (l.includes('[[') || l.includes('→')) {
+        html += `<div class="foreshadow-item"><div class="fs-status fs-active"></div><div class="fs-content">${l.trim()}</div></div>`;
+      }
+    });
+    container.innerHTML = html || '<div style="color: var(--text-dim); font-size: 0.78rem;">伏笔数据待填充</div>';
+  } else {
+    container.innerHTML = '<div style="color: var(--text-dim); font-size: 0.78rem;">伏笔依赖网待书纲生成后填充</div>';
+  }
+
+  // Show all network content
+  if (netContainer) {
+    let netHtml = '';
+    nets.forEach(n => {
+      const name = n.frontmatter.name || n.filename.replace('.md','');
+      netHtml += `<div style="margin-bottom: 16px;"><strong style="color: var(--gold);">${name}</strong><br>`;
+      if (n.body && !n.body.includes('待书纲生成后填充')) {
+        netHtml += n.body.replace(/\n/g, '<br>').substring(0, 500);
+      } else {
+        netHtml += '<span style="color: var(--text-dim);">待书纲生成后填充</span>';
+      }
+      netHtml += '</div>';
+    });
+    netContainer.innerHTML = netHtml || '无网络文件';
+  }
+}
+
+// Render config
+async function loadConfig() {
+  const config = await api('/api/config');
+  const container = document.getElementById('configList');
+  if (!container) return;
+
+  let html = '';
+  Object.entries(config).forEach(([k, v]) => {
+    html += `
+      <div class="sys-item">
+        <span class="sys-label">${k}</span>
+        <span class="sys-value sys-on">${v}</span>
+      </div>
+    `;
+  });
+  container.innerHTML = html;
+
+  // Update dashboard stats from config
+  const chaptersEl = document.getElementById('chaptersDone');
+  if (chaptersEl) {
+    const totalChapters = (parseInt(config['全书大卷数']) || 7) * (parseInt(config['每卷章数']) || 20);
+    chaptersEl.textContent = `0 / ${totalChapters}`;
+  }
+
+  // Update novel meta
+  const metaContainer = document.querySelector('.novel-meta');
+  if (metaContainer) {
+    metaContainer.innerHTML = `
+      <div class="novel-meta-item"><strong>类型</strong> 宇宙恐怖 / 职场</div>
+      <div class="novel-meta-item"><strong>目标</strong> ${config['全书目标总字数'] || '--'}</div>
+      <div class="novel-meta-item"><strong>结构</strong> ${config['全书大卷数'] || '--'}卷 x ${config['每卷章数'] || '--'}章</div>
+      <div class="novel-meta-item"><strong>开篇</strong> ${config['开篇策略'] || '--'}策略</div>
+    `;
+  }
+}
+
+// Render skills
+async function loadSkills() {
+  const skills = await api('/api/skills');
+  const container = document.getElementById('skillsList');
+  if (!container) return;
+
+  const basic = skills.filter(s => s.type === 'basic');
+  const advanced = skills.filter(s => s.type === 'advanced');
+  const other = skills.filter(s => s.type !== 'basic' && s.type !== 'advanced');
+
+  let html = '';
+  if (basic.length) {
+    html += '<div style="margin-bottom: 12px;"><strong style="color: var(--gold);">基础技能</strong><br>';
+    basic.forEach(s => { html += `${s.name || s.skill_id}<br>`; });
+    html += '</div>';
+  }
+  if (advanced.length) {
+    html += '<div style="margin-bottom: 12px;"><strong style="color: var(--gold);">进阶技能</strong><br>';
+    advanced.forEach(s => { html += `${s.name || s.skill_id}<br>`; });
+    html += '</div>';
+  }
+  if (other.length) {
+    html += '<div><strong style="color: var(--gold);">其他技能</strong><br>';
+    other.forEach(s => { html += `${s.name || s.skill_id}<br>`; });
+    html += '</div>';
+  }
+  container.innerHTML = html || '无技能数据';
+}
+
+// Load dashboard stats
+async function loadDashboardStats() {
+  const status = await api('/api/status');
+  const bookStatus = status['书纲'] || {};
+  const phase = bookStatus['状态'] || 'outline';
+  const phaseEl = document.querySelector('#section-dashboard .grid-4 .card:nth-child(4) .stat-value');
+  if (phaseEl) phaseEl.textContent = STATUS_MAP[phase] || phase;
+
+  // Count active foreshadows from networks
+  const nets = await api('/api/networks');
+  const fsNet = nets.find(n => n.filename.includes('伏笔'));
+  const fsCount = fsNet && fsNet.body ? (fsNet.body.match(/\[\[/g) || []).length : 0;
+  const fsEl = document.getElementById('activeForeshadows');
+  if (fsEl) fsEl.textContent = fsCount || '--';
+
+  // Pipeline status
+  const pipelineSteps = document.querySelectorAll('.pipeline-step');
+  if (pipelineSteps.length >= 3) {
+    const bs = bookStatus['状态'] || 'outline';
+    if (bs === 'done' || bs === 'active') {
+      pipelineSteps[2].className = 'pipeline-step step-done';
+      pipelineSteps[2].querySelector('.step-status-dot').className = 'step-status-dot dot-done';
+    }
+  }
+}
+
+// Render activity log from status
+async function loadActivityLog() {
+  const status = await api('/api/status');
+  const card = document.querySelector('#section-dashboard .card:last-child');
+  if (!card) return;
+
+  const bookStatus = status['书纲'] || {};
+  const networks = status['网络文件'] || [];
+
+  let html = '';
+  if (bookStatus['完成时间'] && bookStatus['完成时间'] !== '-') {
+    html += `<div class="log-entry log-gold"><span class="log-time">${bookStatus['完成时间']}</span>书纲状态：${STATUS_MAP[bookStatus['状态']] || bookStatus['状态']}</div>`;
+  }
+  if (Array.isArray(networks)) {
+    networks.forEach(n => {
+      html += `<div class="log-entry log-green"><span class="log-time">${n['最后更新'] || '--'}</span>${n['文件'] || ''} (${n['状态'] || '--'})</div>`;
+    });
+  }
+  if (!html) html = '<div style="color: var(--text-dim); font-size: 0.78rem;">暂无活动记录</div>';
+  card.innerHTML = html;
+}
+
+// Agent trigger
+function triggerAgent(agent) {
+  const names = { muse: 'Muse 灵感', architect: 'Architect 架构', writer: 'Writer 写作' };
+  const descs = {
+    muse: '将调用 Muse 智能体，使用跨体裁概念嫁接和经典结构反转机制生成5条创意。你需要从中选择一条继续。',
+    architect: '将调用 Architect 智能体继续书纲生成（第二组：世界观 + 网络文件）。完成后需要人工确认。',
+    writer: '作家智能体尚未可用。书纲完成后方可开始写作。'
+  };
+
+  if (agent === 'writer') {
+    showToast('大纲完成前无法使用写作功能');
+    return;
+  }
+
+  document.getElementById('modalTitle').textContent = `触发 ${names[agent]}`;
+  document.getElementById('modalBody').textContent = descs[agent];
+  document.getElementById('modal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+}
+
+// Toast
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+// Init - load all data
+async function init() {
+  await Promise.all([
+    loadCharacters(),
+    loadVolumeProgress(),
+    loadEventGroups(),
+    loadForeshadows(),
+    loadConfig(),
+    loadSkills(),
+    loadDashboardStats(),
+    loadActivityLog(),
+  ]);
+}
+
+init();
+
+// Auto-refresh every 30s
+setInterval(init, 30000);
+</script>
+
+</body>
+</html>
